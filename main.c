@@ -61,8 +61,8 @@ void disable_raw_mode() {
   tcsetattr(STDIN_FILENO, TCSAFLUSH, &current_mode);
 }
 
-// Shifts buffer after backspace pressed. 
-void shift_buffer(char* cursor){
+// Shifts buffer back after backspace pressed. 
+void shift_buffer_back(char* cursor){
   char* temp = cursor;
   while (true){
     if(*(temp + 1) == EOF){
@@ -70,6 +70,20 @@ void shift_buffer(char* cursor){
       return;
     }
     *(temp) = *(temp + 1);
+    temp++;
+  }
+
+}
+
+// INCOMPLETE: Shifts buffer forwards after spacebar pressed. 
+// Not sure yet how to check that the chunk of text we shift forward is not pushed past the final elem in buffer
+void shift_buffer_forward(char* cursor){
+  char* temp = cursor;
+  while (true){
+    if(*(temp) == EOF){
+      return;
+    }
+    *(temp + 1) = *(temp);
     temp++;
   }
 
@@ -152,7 +166,7 @@ int main() {
   printf("\033[J"); // clear screen
   printf("\033[H"); // send cursor top left (terminal home)
   printf("\033[J"); // clear screen
-  printf("\033[7mSIMPLE TEXT EDITOR - V1 - This border does not resize according to terminal width just yet                                                                                                                              Press '`' to exit \033[m");
+  printf("\033[7mSIMPLE TEXT EDITOR - V1 - This border does not resize according to terminal width just yet                                                           Press '`' to exit \033[m");
   printf("\033[3H"); // send cursor to program output home (Starts 3rd row)
   printf("\033[?25l"); // hide terminal cursor
   while (true) {
@@ -185,11 +199,11 @@ int main() {
     } 
     else if (cond == 4) {
         *cursor = '\0';
-        shift_buffer(cursor);
         if (cursor == start_ptr) {
           num_chars--;
           continue;
         }
+        shift_buffer_back(cursor);
         cursor--;
         num_chars--;
     }
