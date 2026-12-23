@@ -3,6 +3,10 @@
 #include <unistd.h>
 #include <termios.h>
 #include <stdbool.h>
+#include <sys/ioctl.h>
+#include <sys/signal.h>
+
+
 
 /**
  * Simple Text Editor
@@ -36,12 +40,13 @@
  * Partial fix: The problem wasn't exactly this. The buffer ends with EOF at the last character, however I wasn't taking 
  * into account that that last character can get overwritten after cursor gets to the end, then the end 
  * check would fail at the next run and if the user increments the cursor the program attempts to access inaccessible memory. 
- * At that, the buffer was holding X chars and at tge X-1th idx a EOF, so in reality it would actually hold X-1 chars 
+ * At that, the buffer was holding X chars and at the X-1th idx a EOF, so in reality it would actually hold X-1 chars 
  * which also isn't ideal. The fix is simply adding space for one more char to hold EOF and to run the check for the 
  * final char at the X-2th idx.
  */
 
 int num_chars = 0;
+struct winsize w;
 
 // Function that enables "raw mode" by configuring the terminal enviroment using functions from the terimios.h header file
 void raw_mode() {
@@ -89,12 +94,17 @@ void shift_buffer_forward(char* cursor){
 
 }
 
+void resize_handler(int signal){
+  ioctl(STDOUT_FILENO, TIOCGWINSZ, &w);
+
+}
+
 // Prints the entire buffer 
 void print_buffer(char* start_ptr, char* cursor){
     
     while (*start_ptr != EOF) { 
       if (start_ptr == cursor){
-        if(*start_ptr == '\0' || *start_ptr == ' ' || *start_ptr == '\x1B'){
+        if(*start_ptr == '\0' || *start_ptr == ' ' || *start_ptr == '\x1B' || *start_ptr == '\n'){
             printf("█"); // cursor is represented by inverted char
             start_ptr++;
             continue;
@@ -113,6 +123,24 @@ void print_buffer(char* start_ptr, char* cursor){
     }
 }
 
+// Display the terminal UI and formatting
+void display_ui(char* start_ptr, char* cursor){
+  printf("\033[J"); // clear screen
+    printf("\033[H"); // send cursor top left (terminal home)
+    printf("\033[J"); // clear screen
+
+    printf("\033[7mSIMPLE TEXT EDITOR - V1\033[m");//23 chars long
+    
+    for(int i = 0; i < (w.ws_col-23); i++){
+      printf("\033[7m \033[m");
+    }
+
+    printf("\033[3H"); // send cursor to program output home (Starts 3rd row)
+    
+    print_buffer(start_ptr, cursor);
+    printf("\033[3H"); // send cursor to program output home (Starts 3rd row)
+}
+
 
 // Function that handles user input and buffer writing
 int add_char(char *start_ptr, char *end_ptr, char *cursor) {
@@ -120,9 +148,11 @@ int add_char(char *start_ptr, char *end_ptr, char *cursor) {
   z = getchar();
 
   if (z == '`') {
-    print_buffer(start_ptr, cursor);
     return 0;
   } 
+  else if (z == '\t'){ //tab clears the next 4 character for now
+    return 7;
+  }
   // ESC character received, begin check for escape sequence
   else if (z == '\x1B') {
     // seems these two getchar calls move the stdin cursor past [ and the next letter, they both get ignored on the next read call run
@@ -131,7 +161,7 @@ int add_char(char *start_ptr, char *end_ptr, char *cursor) {
     switch (c) {
     // A and B (up and down) do nothing for now
     case 'C':
-      return 3; // Moves cursor right
+      return 1; // Moves cursor right
     case 'D':
       return 2; // Moves cursor left
 
@@ -141,7 +171,7 @@ int add_char(char *start_ptr, char *end_ptr, char *cursor) {
   } 
   // Backspace received, delete character
   else if(z == '\x7F'){
-    return 4;
+    return 3;
   }
   else {
     *cursor = z;
@@ -161,20 +191,26 @@ int main() {
   *end_ptr = EOF;
   char *cursor = buff; // Cursor in buffer
 
+  // Pointer to last character in buffer. My idea was that we can place a pointer at the last char to know how far
+  // we can push a chunk of text. It ought to move forward when text_end_ptr == cursor and the cursor is moved forward,
+  // decrement when chars are deleted in the chars before 
+  char* text_end_ptr = cursor; 
+
+  ioctl(STDOUT_FILENO, TIOCGWINSZ, &w);
+
   raw_mode();
 
-  printf("\033[J"); // clear screen
-  printf("\033[H"); // send cursor top left (terminal home)
-  printf("\033[J"); // clear screen
-  printf("\033[7mSIMPLE TEXT EDITOR - V1 - This border does not resize according to terminal width just yet                                                           Press '`' to exit \033[m");
-  printf("\033[3H"); // send cursor to program output home (Starts 3rd row)
   printf("\033[?25l"); // hide terminal cursor
+
   while (true) {
-    printf("\033[J"); // clear screen
-    print_buffer(start_ptr, cursor);
-    printf("\033[3H"); // send cursor to program output home (Starts 3rd row)
+    // right now, the re-sizing only occurs after user input. Will explore running the terminal resizing in a child process very soon
+    signal(SIGWINCH, resize_handler);
+
+    display_ui(start_ptr, cursor);
+    
     start_ptr = buff;
     cond = add_char(start_ptr, end_ptr, cursor);
+
 
     if (cond == 10){
       continue;
@@ -192,12 +228,6 @@ int main() {
       cursor--;
     } 
     else if (cond == 3) {
-      if ((cursor + 1) == end_ptr) {
-        continue;
-      }
-      cursor++;
-    } 
-    else if (cond == 4) {
         *cursor = '\0';
         if (cursor == start_ptr) {
           num_chars--;
@@ -206,6 +236,15 @@ int main() {
         shift_buffer_back(cursor);
         cursor--;
         num_chars--;
+    }
+    else if (cond == 7){
+      int i = 0;
+      for(; i < 4; i++){
+        //*(cursor + (i + 3)) = *(cursor + i);
+        *(cursor + i ) = '\0';
+    }   
+    cursor += i;
+
     }
     else {
       break;
