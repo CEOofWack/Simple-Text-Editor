@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <sys/ioctl.h>
 #include <sys/signal.h>
+#include <sys/types.h>
 #include "functions.h"
 
 
@@ -65,10 +66,17 @@ void print_buffer(char* start_ptr, char* cursor){
     
     while (*start_ptr != EOF) { 
       if (start_ptr == cursor){
-        if(*start_ptr == '\0' || *start_ptr == ' ' || *start_ptr == '\x1B' || *start_ptr == '\n'){
+        if(*start_ptr == '\0' || *start_ptr == ' ' || *start_ptr == '\x1B'){
             printf("█"); // cursor is represented by inverted char
             start_ptr++;
             continue;
+        }
+        else if ( *start_ptr == '\n'){
+          printf("\n");
+          printf("\033[7m\\n\033[m");
+          start_ptr++;
+          continue;
+
         }
         printf("\033[7m%c\033[m", *start_ptr); // cursor is represented by inverted char
         start_ptr++;
@@ -111,7 +119,7 @@ int add_char(char *start_ptr, char *end_ptr, char *cursor) {
   if (z == '`') {
     return 0;
   } 
-  else if (z == '\t'){ //tab clears the next 4 character for now
+  else if (z == '\t'){ //tab clears the next 4 character for now, fix shift_buffer_forward() to make work
     return 7;
   }
   // ESC character received, begin check for escape sequence
@@ -120,7 +128,11 @@ int add_char(char *start_ptr, char *end_ptr, char *cursor) {
     getchar(); // ignore [
     c = getchar();
     switch (c) {
-    // A and B (up and down) do nothing for now
+    
+    case 'A':
+      return 5; // Move cursor up, not entirley finished
+    case 'B':
+      return 4; // Move cursor down, not entirley finished
     case 'C':
       return 1; // Moves cursor right
     case 'D':
