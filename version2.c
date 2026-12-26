@@ -5,6 +5,9 @@
 #include <stdbool.h>
 
 
+/*This is version two, with arrays of arrays. Probably more akin to actual text ediors. Still needs work.*/
+
+
 #define LINESIZE 100
 
 
