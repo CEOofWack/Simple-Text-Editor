@@ -33,7 +33,7 @@ void shift_buffer_back(char* cursor){
   char* temp = cursor;
   while (true){
     if(*(temp + 1) == EOF){
-      *temp = '\0';
+      *temp = ' ';
       return;
     }
     *(temp) = *(temp + 1);
@@ -58,43 +58,46 @@ void shift_buffer_forward(char* cursor){
 
 void resize_handler(int signal){
   ioctl(STDOUT_FILENO, TIOCGWINSZ, &w);
-
+  printf("\033[J");
+  print_buffer(start_ptr, cursor);
 }
 
 // Prints the entire buffer 
 void print_buffer(char* start_ptr, char* cursor){
-    
-    while (*start_ptr != EOF) { 
-      if (start_ptr == cursor){
-        if(*start_ptr == '\0' || *start_ptr == ' ' || *start_ptr == '\x1B'){
+  display_ui(start_ptr, cursor);
+  char* temp = start_ptr;
+  printf("\033[3H");
+    while (*temp != EOF) { 
+      if (temp == cursor){
+        if(*temp == '\0' || *temp == ' ' || *temp == '\x1B'){
             printf("█"); // cursor is represented by inverted char
-            start_ptr++;
+            temp++;
             continue;
         }
-        else if ( *start_ptr == '\n'){
+        else if (*temp == '\n'){
           printf("\n");
           printf("\033[7m\\n\033[m");
-          start_ptr++;
+          temp++;
           continue;
 
         }
-        printf("\033[7m%c\033[m", *start_ptr); // cursor is represented by inverted char
-        start_ptr++;
+        printf("\033[7m%c\033[m", *temp); // cursor is represented by inverted char
+        temp++;
         continue;
       }
-      if (*start_ptr == ' ' || *start_ptr == '\0') {
+      if (*temp == ' ' || *temp == '\0') {
         printf("%c", ' ');
-        start_ptr++;
+        temp++;
         continue;
       }
-      printf("%c", *start_ptr); 
-      start_ptr++;
+      printf("%c", *temp); 
+      temp++;
     }
 }
 
 // Display the terminal UI and formatting
 void display_ui(char* start_ptr, char* cursor){
-  printf("\033[J"); // clear screen
+    printf("\033[J"); // clear screen
     printf("\033[H"); // send cursor top left (terminal home)
     printf("\033[J"); // clear screen
 
@@ -104,10 +107,7 @@ void display_ui(char* start_ptr, char* cursor){
       printf("\033[7m \033[m");
     }
 
-    printf("\033[3H"); // send cursor to program output home (Starts 3rd row)
     
-    print_buffer(start_ptr, cursor);
-    printf("\033[3H"); // send cursor to program output home (Starts 3rd row)
 }
 
 

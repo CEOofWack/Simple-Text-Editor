@@ -4,6 +4,9 @@
 int num_chars = 0;
 struct winsize w;
 
+char* start_ptr;
+char* cursor;
+
 void raw_mode();
 void disable_raw_mode();
 void shift_buffer_back(char* cursor);
