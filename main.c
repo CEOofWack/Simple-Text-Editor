@@ -24,6 +24,7 @@
  * -PARTIALLY DONE: add shifting buffer to make deletion more seemless
  * -PARTIALLY DONE: add logic for tab characters so they appear as multiple spaces and improve insertion between chars
  * -PARTIALLY DONE: up and down work now, buffer display logic needs adjustment slightly
+ * -PARTIALLY DONE: UI bar changes size with terminal window, however there are still issues with displaying buffer and UI when resized
  * -Clean up the code
  * 
  * FIXED: 
